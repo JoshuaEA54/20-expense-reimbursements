@@ -1,0 +1,2 @@
+Your task: Let finance pay expenses back, across an API and its page
+Download the starter files: a small expenses app, a Node API and the React page that uses it, with their own conventions and tests that pass. Finance pays approved expenses back by bank transfer and needs two things on the expenses page. First, a way to mark an approved expense as reimbursed, which adds its payout to the ledger the bank export reads. Second, at the top of the page, how much is still owed: the total of the approved expenses not yet reimbursed. Follow the codebase’s conventions and add tests.
