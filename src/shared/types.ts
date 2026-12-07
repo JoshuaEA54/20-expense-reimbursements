@@ -24,3 +24,6 @@ export type Expense = {
 
 // One page of a list; `nextCursor` is null on the last one
 export type Page<T> = { items: T[]; nextCursor: string | null }
+
+// What the company still owes: approved expenses not yet reimbursed, one total per currency
+export type Outstanding = { totals: { currency: Currency; amountCents: number }[] }

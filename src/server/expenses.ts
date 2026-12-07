@@ -1,5 +1,6 @@
-import type { Expense, ExpenseStatus, Page, User } from '../shared/types'
+import type { Currency, Expense, ExpenseStatus, Outstanding, Page, User } from '../shared/types'
 import { HttpError } from './errors'
+import { recordPayout } from './payouts'
 import type { StoredExpense, Store } from './store'
 
 export const PAGE_SIZE = 25
@@ -7,7 +8,7 @@ export const PAGE_SIZE = 25
 // How an expense's status may move. Anything else is refused.
 export const TRANSITIONS: Record<ExpenseStatus, ExpenseStatus[]> = {
   submitted: ['approved', 'rejected'],
-  approved: [],
+  approved: ['reimbursed'],
   rejected: [],
   reimbursed: []
 }
@@ -70,6 +71,34 @@ export const approveExpense = (store: Store, user: User, id: string) =>
 
 export const rejectExpense = (store: Store, user: User, id: string) =>
   decide(store, user, id, 'rejected')
+
+// Finance pays an approved expense back: it becomes reimbursed and its payout goes on the
+// ledger the bank export reads. The status moves first, so an expense is never paid twice.
+// As with deciding, nobody pays their own expense back.
+export function reimburseExpense(store: Store, user: User, id: string, paidAt: string) {
+  if (user.role !== 'finance') throw new HttpError(403, 'Only finance pays expenses back')
+  const expense = find(store, user, id)
+  if (expense.ownerId === user.id) throw new HttpError(403, "You can't pay back your own expense")
+  moveTo(expense, 'reimbursed')
+  recordPayout(store, expense, user.id, paidAt)
+  return toApi(store, expense)
+}
+
+// What the company still owes: approved expenses not yet reimbursed, across every page, one
+// total per currency since they can't be added together.
+export function outstandingTotals(store: Store, user: User): Outstanding {
+  if (user.role !== 'finance') throw new HttpError(403, 'Only finance sees what is owed')
+  const totals = new Map<Currency, number>()
+  for (const expense of store.expenses.values()) {
+    if (expense.status !== 'approved') continue
+    totals.set(expense.currency, (totals.get(expense.currency) ?? 0) + expense.amountCents)
+  }
+  return {
+    totals: [...totals]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([currency, amountCents]) => ({ currency, amountCents }))
+  }
+}
 
 export function toApi(store: Store, expense: StoredExpense): Expense {
   return {

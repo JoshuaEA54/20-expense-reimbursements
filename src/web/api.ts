@@ -1,4 +1,4 @@
-import type { Expense, Page, User } from '../shared/types'
+import type { Expense, Outstanding, Page, User } from '../shared/types'
 
 export class ApiError extends Error {
   constructor(
@@ -26,3 +26,8 @@ export const approveExpense = (id: string) =>
 
 export const rejectExpense = (id: string) =>
   call<Expense>(`/api/expenses/${encodeURIComponent(id)}/reject`, { method: 'POST' })
+
+export const reimburseExpense = (id: string) =>
+  call<Expense>(`/api/expenses/${encodeURIComponent(id)}/reimburse`, { method: 'POST' })
+
+export const getOutstanding = () => call<Outstanding>('/api/expenses/outstanding')

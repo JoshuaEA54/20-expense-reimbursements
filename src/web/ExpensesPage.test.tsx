@@ -67,3 +67,65 @@ describe('ExpensesPage', () => {
     expect(await screen.findByText('Lunch 1')).toBeTruthy()
   })
 })
+
+describe('ExpensesPage, for finance', () => {
+  function setupFinance(userId = 'fiona') {
+    const { store, taxi, server } = setup(userId)
+    store.addUser({ id: 'fiona', name: 'Fiona Shaw', role: 'finance' })
+    const train = store.addExpense({
+      ownerId: 'ada',
+      description: 'Train to Lyon',
+      amountCents: 12_850,
+      currency: 'EUR',
+      status: 'approved',
+      submittedAt: '2026-11-02T09:00:00Z',
+      decidedBy: 'max'
+    })
+    store.addExpense({
+      ownerId: 'ada',
+      description: 'Hotel in London',
+      amountCents: 20_000,
+      currency: 'GBP',
+      status: 'approved',
+      submittedAt: '2026-11-01T09:00:00Z',
+      decidedBy: 'max'
+    })
+    return { store, taxi, train, server }
+  }
+
+  const outstandingRequests = (server: { requests: { url: string }[] }) =>
+    server.requests.filter((request) => request.url === '/api/expenses/outstanding')
+
+  it('marks an expense reimbursed and shows what is still owed, as the API answers it', async () => {
+    const { store, train, server } = setupFinance()
+    render(<ExpensesPage />)
+    expect(await screen.findByText('Still owed: €128.50 · £200.00')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Mark Train to Lyon reimbursed' }))
+    const row = screen.getByText('Train to Lyon').closest('tr') as HTMLElement
+    expect(await within(row).findByText('Reimbursed')).toBeTruthy()
+    expect(await screen.findByText('Still owed: £200.00')).toBeTruthy()
+    expect(outstandingRequests(server)).toHaveLength(2)
+    expect(store.payouts.map((payout) => payout.expenseId)).toEqual([train.id])
+  })
+
+  it('says so when someone else already paid it back', async () => {
+    const { store, train } = setupFinance()
+    render(<ExpensesPage />)
+    const button = await screen.findByRole('button', { name: 'Mark Train to Lyon reimbursed' })
+    // Paid from finance's scripts while the page was open
+    const stored = store.expenses.get(train.id)
+    if (stored) stored.status = 'reimbursed'
+    await userEvent.click(button)
+    expect((await screen.findByRole('alert')).textContent).toBe("An expense that is reimbursed can't become reimbursed")
+    expect(store.payouts).toEqual([])
+  })
+
+  it.each(['max', 'ada'])('shows %s neither the total nor the button, and never asks for it', async (userId) => {
+    const { server } = setupFinance(userId)
+    render(<ExpensesPage />)
+    await screen.findByText('Train to Lyon')
+    expect(screen.queryByText(/still owed/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: /reimbursed/i })).toBeNull()
+    expect(outstandingRequests(server)).toEqual([])
+  })
+})

@@ -1,9 +1,9 @@
 # Expenses
 
 A small expenses app: people submit what they spent for work, a manager or someone in
-finance approves or rejects it, and finance pays approved expenses back. A Node API
-(`src/server/`) and the React page that uses it (`src/web/`), sharing their types
-(`src/shared/`). Everything is in memory; the HTTP server, the database and the bank
+finance approves or rejects it, and finance pays approved expenses back from the same page,
+which also shows them how much is still owed. A Node API (`src/server/`) and the React page
+that uses it (`src/web/`), sharing their types (`src/shared/`). Everything is in memory; the HTTP server, the database and the bank
 export aren't part of this repository.
 
 Read `CONVENTIONS.md` before changing anything.
@@ -32,3 +32,5 @@ How to run (Node 22.22.2+, or 24.15+): `npm install`, then `npm test` and `npm r
 | `GET /api/expenses?cursor=` | Expenses the user can see, newest first, 25 per page; `nextCursor` is null on the last page |
 | `POST /api/expenses/:id/approve` | Approves a submitted expense |
 | `POST /api/expenses/:id/reject` | Rejects a submitted expense |
+| `POST /api/expenses/:id/reimburse` | Finance only: pays an approved expense back, adding its payout to the ledger the bank export reads. Refused (409) once it's reimbursed, so it's never paid twice; nobody pays back their own expense |
+| `GET /api/expenses/outstanding` | Finance only: what's still owed, the approved expenses not yet reimbursed, one total per currency |
